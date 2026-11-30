@@ -861,6 +861,8 @@ class Connector:
         for item in invoice['lines']:
             tax_amount = round(float(item['tax_value'].replace('-', '')), 2)
             gross_amount = round(float(item['gross_value'].replace('-', '')), 2)
+            if gross_amount == 0:
+                continue
             total_gross += gross_amount
             total_tax += tax_amount
             items.append({
