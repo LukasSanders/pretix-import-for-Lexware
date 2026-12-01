@@ -317,6 +317,7 @@ class Connector:
         test_mode: bool,
         logging_enabled: bool,
         settings_location: str,
+        order: str
     ):
         """
         Constructor method for the Connector class. Initializes the connector with the specified import date, test mode,
@@ -347,6 +348,7 @@ class Connector:
         self.console = Console()
         self.logger = logging.getLogger(__name__)
         self.import_date = import_date
+        self.order = order
         self.transactions: list[dict] = []
         self.orders: list[str] = []
         self.invoices: list[dict] = []
@@ -556,29 +558,44 @@ class Connector:
         """ Phase 1: Fetch transactions for the specified import date.             """
         """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
-        with self.console.status(f'Fetching transactions for {self.import_date}...'):
-            self.transactions = self.get_transactions(self.import_date)
+        if not self.order:
+            with self.console.status(f'Fetching transactions for {self.import_date}...'):
+                self.transactions = self.get_transactions(self.import_date)
 
-        if not self.transactions:
+            if not self.transactions:
+                self.out(
+                    f'No transactions received for {self.import_date}. Leaving program.',
+                    style='bold yellow',
+                    level=logging.WARNING
+                )
+                return
+        else:
+            # If only one specific order is to be imported, we can skip fetching transactions.
             self.out(
-                f'No transactions received for {self.import_date}. Leaving program.',
+                f'Only import invoices for order {self.order} and date {self.import_date}.',
                 style='bold yellow',
+                level=logging.WARNING
             )
-            return
 
         """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
         """ Phase 2: Fetch invoices for all orders referenced by the transactions. """
         """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
-        self.orders = list(dict.fromkeys(
-            transaction['order'] for transaction in self.transactions
-        ))
+        if not self.order:
+            self.orders = list(dict.fromkeys(
+                transaction['order'] for transaction in self.transactions
+            ))
+        else:
+            # If only one specific order is to be imported, just use that order.
+            self.orders = [self.order]
+
         self.fetch_invoices()
 
         if not self.invoices:
             self.out(
                 f'No invoices to import for {self.import_date}. Leaving program.',
                 style='bold yellow',
+                level=logging.WARNING
             )
             return
 
@@ -1378,6 +1395,12 @@ def main():
         help='Date for which to import invoices (format: YYYY-MM-DD). Defaults to yesterday.',
     )
     parser.add_argument(
+        '-o',
+        '--order',
+        default=None,
+        help='Order ID for which to import invoices. Use to (re-) import invoices for a specific order only, e.g. in case of errors.',
+    )    
+    parser.add_argument(
         '-t', '--test', action='store_true',
         help='Run in test mode without actually creating invoices.',
     )
@@ -1398,6 +1421,7 @@ def main():
             args.test,
             args.logging,
             args.settings_file,
+            args.order
         )
     except FileNotFoundError:
         Console().log(
