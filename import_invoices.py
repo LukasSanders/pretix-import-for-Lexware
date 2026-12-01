@@ -595,6 +595,60 @@ class Connector:
 
         self.post_vouchers()
 
+    def fetch_transactions(self, url: str, headers: dict):
+
+        """
+        Fetch transactions from pretix using the provided URL and headers. Handles pagination
+        and returns a list of all transactions.
+
+        Parameters
+        ----------
+        url : str
+            The URL for the pretix transactions endpoint.
+        headers : dict
+            The headers for the API request, including authorization.
+
+        Returns
+        -------
+        dict or None
+            The response object from the pretix API request, converted to a dictionary, or None on failure.
+        """
+        
+        try:
+            response = requests.request(
+                'GET',
+                url,
+                headers=headers,
+                data={},
+                timeout=self.settings.request_timeout,
+            )
+        except requests.RequestException as error:
+            self.out(
+                f'Failed to fetch transactions: {error}',
+                style='bold red',
+                level=logging.ERROR,
+            )
+
+        if response.status_code != 200:
+            self.out(
+                f'Failed to fetch transactions: {response.status_code} - {response.text}',
+                style='bold red',
+                level=logging.ERROR,
+            )
+            return None
+
+        try:
+            result = response.json()
+        except (json.JSONDecodeError, requests.exceptions.JSONDecodeError, KeyError) as error:
+            self.out(
+                f'Invalid transaction response from pretix: {error}',
+                style='bold red',
+                level=logging.ERROR,
+            )
+            return None
+        
+        return result
+
     def get_transactions(self, date: datetime.date):
         """
         Fetch transactions from pretix for a given date. See pretix API documentation for 
@@ -617,38 +671,36 @@ class Connector:
             + date.strftime('%Y-%m-%d')
             + 'T00:00:00Z'
         )
+
         headers = {'Authorization': 'Token ' + self.settings.pretix.api_token}
+
+        count = 0
+        transactions = []
+
         try:
-            response = requests.request(
-                'GET',
-                url,
-                headers=headers,
-                data={},
-                timeout=self.settings.request_timeout,
-            )
-        except requests.RequestException as error:
+            while True:
+                result = self.fetch_transactions(url, headers)
+
+                if result is None:
+                    return []
+                
+                count += result.get('count', 0)
+                transactions.extend(result.get('results', []))
+
+                if result.get('next') is None:
+                    break
+
+                url = result['next']
+        except KeyError as error:
             self.out(
-                f'Failed to fetch transactions: {error}',
+                f'Unexpected response structure from pretix: {error}',
                 style='bold red',
                 level=logging.ERROR,
             )
             return []
-
-        if response.status_code != 200:
+        except Exception as error:
             self.out(
-                f'Failed to fetch transactions: {response.status_code} - {response.text}',
-                style='bold red',
-                level=logging.ERROR,
-            )
-            return []
-
-        try:
-            result = response.json()
-            count = result['count']
-            transactions = result['results']
-        except (json.JSONDecodeError, requests.exceptions.JSONDecodeError, KeyError) as error:
-            self.out(
-                f'Invalid transaction response from pretix: {error}',
+                f'Error while fetching transactions: {error}',
                 style='bold red',
                 level=logging.ERROR,
             )
