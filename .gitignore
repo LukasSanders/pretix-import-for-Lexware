@@ -224,4 +224,7 @@ __marimo__/
 
 # Test files and directories
 test/
+test/*
 test/settings.yaml
+tests/
+tests/*
