@@ -598,8 +598,8 @@ class Connector:
     def fetch_transactions(self, url: str, headers: dict):
 
         """
-        Fetch transactions from pretix using the provided URL and headers. Handles pagination
-        and returns a list of all transactions.
+        Fetch transactions from pretix using the provided URL and headers. Used for 
+        handling pagination. 
 
         Parameters
         ----------
@@ -611,7 +611,8 @@ class Connector:
         Returns
         -------
         dict or None
-            The response object from the pretix API request, converted to a dictionary, or None on failure.
+            The response object from the pretix API request, converted to a dictionary, 
+            or None on failure.
         """
         
         try:
@@ -678,6 +679,11 @@ class Connector:
         transactions = []
 
         try:
+            # The pretix API paginates results and returns max. 50 transactions at a time. 
+            # If there is a following page, the property 'next' keeps the URL of the next page.
+            # If all pages have been retrieved, the property 'next' is None.
+            # We therefore keep fetching transactions until 'next' is None, until then changing 
+            # the URL to the retrieved URL of the next page.
             while True:
                 result = self.fetch_transactions(url, headers)
 
