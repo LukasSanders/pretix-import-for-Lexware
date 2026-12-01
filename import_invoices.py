@@ -22,9 +22,11 @@ As the script imports invoices for a whole day, it should not be run for the cur
 duplicate imports is not yet implemented. 
 
 The script can be called with the following command line arguments:
--d, --date DATE        Date for which to import invoices (format: YYYY-MM-DD).
--t, --test             Run in test mode without actually creating invoices.
--l, --logging          Create a log file in the same directory. 
+-d, --date DATE         Date for which to import invoices (format: YYYY-MM-DD).
+-t, --test              Run in test mode without actually creating invoices.
+-l, --logging           Create a log file in the same directory. 
+-o, --order ORDER       Order ID for which to import invoices. Use to (re-) import invoices for a specific 
+                        order only, e.g. in case of errors.
 
 If the import is handled manually, pass the date (format: YYYY-MM-DD) for which to import invoices. The argument
 may be omitted if invoices for yesterday are to be imported. If the script is run automatically (e.g. via cron job),
