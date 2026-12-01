@@ -41,12 +41,17 @@ Changing the settings under `texts`, you can adjust the text which is added as a
 The script can be called with the following command line arguments:
 
 -d, --date DATE        Date for which to import invoices (format: YYYY-MM-DD).
+-o, --order ORDER      Import invoices for this Pretix order code only.
 -t, --test             Run in test mode without actually creating invoices.
 -l, --logging          Create a log file in the same directory. 
 -s, --settings-file    Path to the YAML settings file (defaults to ./settings.yaml).
 
 If the import is handled manually on an irregular basis, pass the date (format: YYYY-MM-DD) for which to import invoices. The argument may be omitted if invoices for yesterday are to be imported. If the script is run automatically (e.g. via cron job), it is advisable to omit the date argument and run the script daily, as it will then always import invoices for the 
 previous day.
+
+To account for the difference between UTC and the event's local time, the script fetches transactions from 22:00 UTC on the day before the import date until 02:00 UTC on the day after it. Invoices are still filtered by their invoice date, so this wider transaction window does not change which day's invoices are imported.
+
+Use `-o` or `--order` with a Pretix order code to skip the transaction search and check invoices for that order only. The import date still applies (default: yesterday). For example: `python import_invoices.py --date 2026-11-30 --order ABC123`.
 
 As the script imports invoices for a whole day, it should not be run for the current day. A failsafe for 
 duplicate imports is not yet implemented. 
