@@ -597,8 +597,9 @@ class Connector:
 
     def get_transactions(self, date: datetime.date):
         """
-        Fetch transactions from pretix for a given date. See pretix API documentation for 
-        details on the transactions endpoint.
+        Fetch transactions from pretix for a given date, including a two-hour buffer
+        before and after the date to account for UTC/local time differences.
+        See pretix API documentation for details on the transactions endpoint.
 
         Parameters
         ----------
@@ -611,11 +612,18 @@ class Connector:
             Transaction objects returned by pretix, or an empty list on API failure.
 
         """
+
+        # Buffer both ends for UTC/local time differences; invoices are filtered by date later.
+        created_since = date - datetime.timedelta(days=1)
+        created_before = date + datetime.timedelta(days=1)
         url = (
             self.settings.pretix.resource_url
             + '/transactions/?created_since='
-            + date.strftime('%Y-%m-%d')
-            + 'T00:00:00Z'
+            + created_since.strftime('%Y-%m-%d')
+            + 'T22:00:00Z'
+            + '&created_before='
+            + created_before.strftime('%Y-%m-%d')
+            + 'T02:00:00Z'
         )
         headers = {'Authorization': 'Token ' + self.settings.pretix.api_token}
         try:
