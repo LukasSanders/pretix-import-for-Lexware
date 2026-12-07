@@ -946,14 +946,32 @@ class Connector:
         for item in invoice['lines']:
             tax_amount = round(float(item['tax_value'].replace('-', '')), 2)
             gross_amount = round(float(item['gross_value'].replace('-', '')), 2)
+            tax_rate = int(round(float(item['tax_rate']), 0))
+
+            # Lexware cannot process items with an amount of zero, so those are skipped. 
             if gross_amount == 0:
                 continue
+
+            # pretix might do rounding errors which result in the item being rejected. 
+            tax_control_amount = round(float(gross_amount / (100+tax_rate) * tax_rate), 2)
+            if tax_control_amount != tax_amount:
+                self.out(
+                    f'Rounding error detected in invoice {invoice["number"]}, '
+                    f'item {item["position"]}: '
+                    f'calculated tax amount ({tax_control_amount}) does not match '
+                    f'tax amount ({tax_amount}) provided by pretix. Using calculated tax.',
+                    style='yellow',
+                    level=logging.WARNING,
+                )
+                tax_amount = tax_control_amount
+
             total_gross += gross_amount
             total_tax += tax_amount
+
             items.append({
                 'amount': gross_amount,
                 'taxAmount': tax_amount,
-                'taxRatePercent': int(round(float(item['tax_rate']), 0)),
+                'taxRatePercent': tax_rate,
                 'categoryId': self.settings.lexware.posting_category,
             })
 
